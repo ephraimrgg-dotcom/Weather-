@@ -1,0 +1,875 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#030712" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" href="./icons/icon.svg" type="image/svg+xml" />
+  <title>AETHERWX // Next-Gen Meteorological Intelligence Workstation</title>
+
+  <!-- Premium Typography -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Icons (Lucide) & Libraries (Leaflet + Chart.js) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <!-- Animated Atmospheric Background Canvas -->
+  <canvas id="atmos-bg-canvas" aria-hidden="true"></canvas>
+  <div class="bg-grid-overlay" aria-hidden="true"></div>
+
+  <div class="app-shell" id="app-shell">
+    <!-- Left Navigation Rail -->
+    <aside class="sidebar" id="sidebar" aria-label="Main Navigation">
+      <div class="sidebar-brand">
+        <div class="brand-emblem">
+          <i class="fa-solid fa-satellite-dish"></i>
+          <span class="pulse-ring"></span>
+        </div>
+        <div class="brand-text">
+          <span class="brand-name">AETHER<span class="accent-cyan">WX</span></span>
+          <span class="brand-sub">METEOROLOGICAL OPS v4.2</span>
+        </div>
+        <button class="mobile-close-btn" id="mobile-close-btn" aria-label="Close navigation">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <nav class="nav-menu" id="nav-menu">
+        <div class="nav-group-label">COMMAND CENTER</div>
+        <button class="nav-item active" data-section="overview">
+          <i class="fa-solid fa-gauge-high"></i><span>Overview</span>
+        </button>
+        <button class="nav-item" data-section="live-weather">
+          <i class="fa-solid fa-temperature-half"></i><span>Live Weather</span>
+        </button>
+
+        <div class="nav-group-label">NUMERICAL PREDICTION</div>
+        <button class="nav-item" data-section="nwp-models">
+          <i class="fa-solid fa-microchip"></i><span>NWP Models</span>
+          <span class="nav-badge">9</span>
+        </button>
+        <button class="nav-item" data-section="model-comparison">
+          <i class="fa-solid fa-code-compare"></i><span>Model Comparison</span>
+        </button>
+
+        <div class="nav-group-label">REMOTE SENSING & GIS</div>
+        <button class="nav-item" data-section="satellite-imagery">
+          <i class="fa-solid fa-earth-europe"></i><span>Satellite Imagery</span>
+        </button>
+        <button class="nav-item" data-section="interactive-maps">
+          <i class="fa-solid fa-layer-group"></i><span>Interactive Maps</span>
+        </button>
+
+        <div class="nav-group-label">HAZARDS & FORECAST</div>
+        <button class="nav-item" data-section="rain-forecast">
+          <i class="fa-solid fa-cloud-showers-heavy"></i><span>Rain Forecast</span>
+        </button>
+        <button class="nav-item" data-section="severe-weather">
+          <i class="fa-solid fa-bolt"></i><span>Severe Weather</span>
+          <span class="nav-badge warn hidden" id="nav-alert-badge">0</span>
+        </button>
+
+        <div class="nav-group-label">SYSTEM</div>
+        <button class="nav-item" data-section="settings">
+          <i class="fa-solid fa-sliders"></i><span>Settings</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="telemetry-status">
+          <span class="status-dot live" id="global-feed-dot"></span>
+          <div>
+            <div class="telemetry-title">LIVE TELEMETRY</div>
+            <div class="telemetry-sub" id="telemetry-sync-text">Connecting Open-Meteo & EUMETSAT...</div>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace Area -->
+    <div class="main-workspace">
+      <!-- Top Command Bar -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="mobile-menu-btn" id="mobile-menu-btn" aria-label="Open navigation">
+            <i class="fa-solid fa-bars"></i>
+          </button>
+
+          <!-- Global Location Search -->
+          <div class="search-box" id="search-box">
+            <i class="fa-solid fa-magnifying-glass search-icon"></i>
+            <input
+              type="text"
+              id="city-search-input"
+              placeholder="Search global station / city (e.g. Lahore, London, Paris, Tokyo)..."
+              autocomplete="off"
+              aria-label="Search city worldwide"
+            />
+            <button class="search-clear-btn hidden" id="search-clear-btn" title="Clear search">
+              <i class="fa-solid fa-xmark"></i>
+            </button>
+            <div class="search-results glass-panel hidden" id="search-results"></div>
+          </div>
+
+          <div class="quick-stations">
+            <button class="station-pill active" data-lat="31.5497" data-lon="74.3436" data-name="Lahore" data-country="Pakistan" data-tz="Asia/Karachi">Lahore</button>
+            <button class="station-pill" data-lat="48.8566" data-lon="2.3522" data-name="Paris" data-country="France" data-tz="Europe/Paris" title="Inside AROME 1.3km domain">Paris</button>
+            <button class="station-pill" data-lat="51.5074" data-lon="-0.1278" data-name="London" data-country="United Kingdom" data-tz="Europe/London">London</button>
+            <button class="station-pill" data-lat="35.6762" data-lon="139.6503" data-name="Tokyo" data-country="Japan" data-tz="Asia/Tokyo">Tokyo</button>
+          </div>
+        </div>
+
+        <div class="topbar-right">
+          <!-- Model Selection Dropdown -->
+          <div class="model-select-wrap" title="Active Primary Forecast Model">
+            <label for="global-model-select" class="sr-only">Active NWP Model</label>
+            <i class="fa-solid fa-microchip"></i>
+            <select id="global-model-select"></select>
+          </div>
+
+          <!-- Real-Time UTC Clock -->
+          <div class="utc-clock-box" title="Coordinated Universal Time (Z)">
+            <span class="utc-label">UTC / Z</span>
+            <span class="utc-time" id="utc-clock">--:--:-- Z</span>
+          </div>
+
+          <button class="icon-action-btn" id="refresh-all-btn" title="Refresh All Live Meteorological Feeds">
+            <i class="fa-solid fa-rotate"></i>
+          </button>
+        </div>
+      </header>
+
+      <!-- Active Station + Forecast Timeline Strip -->
+      <div class="station-ribbon glass-panel">
+        <div class="station-identity">
+          <div class="station-badge"><i class="fa-solid fa-location-crosshairs"></i></div>
+          <div>
+            <div class="station-title">
+              <span id="active-city-name">Lahore, Pakistan</span>
+              <span class="coord-chip" id="active-coords">31.55°N, 74.34°E</span>
+            </div>
+            <div class="station-meta" id="active-station-meta">
+              Elevation: -- m · Local Time: -- · Model Run: Loading...
+            </div>
+          </div>
+        </div>
+
+        <!-- Global Forecast Timeline Slider -->
+        <div class="timeline-control">
+          <div class="timeline-header">
+            <span class="timeline-label"><i class="fa-regular fa-clock"></i> FORECAST TIMELINE SCRUBBER</span>
+            <span class="timeline-readout" id="timeline-readout">T+00h (Now)</span>
+          </div>
+          <div class="timeline-slider-row">
+            <button class="mini-play-btn" id="timeline-play-btn" title="Animate Forecast Timeline">
+              <i class="fa-solid fa-play"></i>
+            </button>
+            <input type="range" id="global-timeline-slider" min="0" max="47" value="0" step="1" aria-label="Forecast hour offset" />
+            <span class="timeline-end">+48h</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Content Sections Container -->
+      <main class="content-viewport" id="content-viewport">
+
+        <!-- 1. OVERVIEW SECTION -->
+        <section class="view-section active" id="section-overview">
+          <div class="section-header">
+            <div>
+              <h1>Synoptic Operations Overview</h1>
+              <p class="section-subtitle">Real-time surface observations, active NWP model guidance, and atmospheric diagnostics</p>
+            </div>
+            <div class="header-badges">
+              <span class="data-badge live" id="overview-data-badge"><i class="fa-solid fa-circle-dot"></i> LIVE OPEN-METEO FEED</span>
+            </div>
+          </div>
+
+          <div class="overview-hero-grid">
+            <!-- Current Conditions Hero Card -->
+            <div class="glass-panel hero-weather-card">
+              <div class="hero-top">
+                <div>
+                  <span class="card-kicker">CURRENT OBSERVATION</span>
+                  <div class="hero-temp-row">
+                    <span class="hero-temp" id="ov-temp">--°</span>
+                    <div class="hero-condition-wrap">
+                      <i class="fa-solid fa-sun hero-wx-icon" id="ov-wx-icon"></i>
+                      <span class="hero-wx-desc" id="ov-wx-desc">Loading...</span>
+                    </div>
+                  </div>
+                  <div class="hero-feels" id="ov-feels">Feels like --° · Dew Point --°</div>
+                </div>
+                <div class="hero-sun-arc">
+                  <div class="sun-stat"><span>Sunrise</span><strong id="ov-sunrise">--:--</strong></div>
+                  <div class="sun-stat"><span>Sunset</span><strong id="ov-sunset">--:--</strong></div>
+                  <div class="sun-stat"><span>UV Index</span><strong id="ov-uv">--</strong></div>
+                </div>
+              </div>
+
+              <div class="hero-metrics-grid">
+                <div class="metric-tile">
+                  <span class="metric-lbl"><i class="fa-solid fa-wind"></i> Wind</span>
+                  <strong class="metric-val" id="ov-wind">-- km/h</strong>
+                  <span class="metric-sub" id="ov-wind-dir">--°</span>
+                </div>
+                <div class="metric-tile">
+                  <span class="metric-lbl"><i class="fa-solid fa-droplet"></i> Humidity</span>
+                  <strong class="metric-val" id="ov-humidity">--%</strong>
+                  <span class="metric-sub" id="ov-cloud">Cloud --%</span>
+                </div>
+                <div class="metric-tile">
+                  <span class="metric-lbl"><i class="fa-solid fa-gauge"></i> Pressure</span>
+                  <strong class="metric-val" id="ov-pressure">-- hPa</strong>
+                  <span class="metric-sub" id="ov-pressure-trend">MSL</span>
+                </div>
+                <div class="metric-tile">
+                  <span class="metric-lbl"><i class="fa-solid fa-eye"></i> Visibility</span>
+                  <strong class="metric-val" id="ov-visibility">-- km</strong>
+                  <span class="metric-sub" id="ov-precip-prob">Rain Prob --%</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Timeline Snapshot + Model Consensus Summary -->
+            <div class="glass-panel synoptic-summary-card">
+              <div class="panel-head">
+                <div>
+                  <span class="card-kicker">TIMELINE SNAPSHOT & ENSEMBLE SPREAD</span>
+                  <h3>Active Hour NWP Telemetry</h3>
+                </div>
+                <span class="tag-pill" id="ov-selected-model-tag">ECMWF IFS</span>
+              </div>
+              <div class="upper-air-strip" id="ov-upper-air-strip">
+                <div class="ua-box"><span>500 hPa Height</span><strong id="ov-z500">-- gpm</strong></div>
+                <div class="ua-box"><span>850 hPa Temp</span><strong id="ov-t850">-- °C</strong></div>
+                <div class="ua-box"><span>700 hPa RH</span><strong id="ov-rh700">-- %</strong></div>
+                <div class="ua-box"><span>CAPE</span><strong id="ov-cape">-- J/kg</strong></div>
+              </div>
+              <div class="consensus-mini" id="ov-consensus-mini">
+                <div class="consensus-mini-title"><i class="fa-solid fa-scale-balanced"></i> 9-Model Consensus Status</div>
+                <p id="ov-consensus-text">Fetching multi-model spread across 9 NWP systems...</p>
+              </div>
+              <div class="quick-nav-actions">
+                <button class="btn-cyber" data-jump="model-comparison"><i class="fa-solid fa-code-compare"></i> Open 9-Model Matrix</button>
+                <button class="btn-cyber ghost" data-jump="satellite-imagery"><i class="fa-solid fa-satellite"></i> EUMETSAT Live</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="overview-charts-grid">
+            <div class="glass-panel chart-card">
+              <div class="panel-head">
+                <div>
+                  <span class="card-kicker">48-HOUR HIGH-RESOLUTION</span>
+                  <h3>Temperature & Precipitation Meteogram</h3>
+                </div>
+                <span class="timestamp-chip" id="ov-chart-ts">--</span>
+              </div>
+              <div class="chart-wrap">
+                <canvas id="chart-overview-48h"></canvas>
+              </div>
+            </div>
+
+            <div class="glass-panel map-preview-card">
+              <div class="panel-head">
+                <div>
+                  <span class="card-kicker">SYNOPTIC FIELD VIEW</span>
+                  <h3>Quick Interactive Radar / Model Map</h3>
+                </div>
+                <button class="btn-sm" data-jump="interactive-maps">Full Map <i class="fa-solid fa-arrow-up-right-from-square"></i></button>
+              </div>
+              <div id="overview-mini-map" class="mini-map-container"></div>
+            </div>
+          </div>
+
+          <!-- 7-Day Detailed Outlook Strip -->
+          <div class="glass-panel">
+            <div class="panel-head">
+              <div>
+                <span class="card-kicker">EXTENDED SYNOPTIC OUTLOOK</span>
+                <h3>7-Day Detailed Weather Outlook</h3>
+              </div>
+              <button class="btn-sm" data-jump="live-weather">View 14-Day Forecast <i class="fa-solid fa-chevron-right"></i></button>
+            </div>
+            <div class="seven-day-grid" id="ov-seven-day-grid"></div>
+          </div>
+        </section>
+
+        <!-- 2. LIVE WEATHER & FORECAST SECTION -->
+        <section class="view-section" id="section-live-weather">
+          <div class="section-header">
+            <div>
+              <h1>Live Station Telemetry & Extended Forecast</h1>
+              <p class="section-subtitle">Complete atmospheric observations, 48-hour hourly table/chart, and 14-day outlook</p>
+            </div>
+            <span class="data-badge live" id="live-wx-badge"><i class="fa-solid fa-circle-dot"></i> LIVE OBSERVATION & FORECAST</span>
+          </div>
+
+          <div class="kpi-grid-10" id="live-kpi-grid">
+            <!-- Filled dynamically with 10 required metrics -->
+          </div>
+
+          <div class="glass-panel">
+            <div class="panel-head">
+              <div>
+                <span class="card-kicker">48-HOUR HOURLY RESOLUTION</span>
+                <h3>Hourly Temperature, Dew Point, Wind & Rain Probability</h3>
+              </div>
+            </div>
+            <div class="chart-wrap tall">
+              <canvas id="chart-live-48h"></canvas>
+            </div>
+            <div class="hourly-strip" id="hourly-strip"></div>
+          </div>
+
+          <div class="two-col-grid">
+            <div class="glass-panel">
+              <div class="panel-head">
+                <div>
+                  <span class="card-kicker">14-DAY ENVELOPE</span>
+                  <h3>14-Day Temperature Trend & Rain Probability</h3>
+                </div>
+              </div>
+              <div class="chart-wrap">
+                <canvas id="chart-daily-14d"></canvas>
+              </div>
+            </div>
+            <div class="glass-panel">
+              <div class="panel-head">
+                <div>
+                  <span class="card-kicker">EXTENDED CALENDAR</span>
+                  <h3>14-Day Daily Forecast Table</h3>
+                </div>
+              </div>
+              <div class="daily-table-wrap" id="daily-14d-list"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 3. NINE NWP MODELS SECTION -->
+        <section class="view-section" id="section-nwp-models">
+          <div class="section-header">
+            <div>
+              <h1>Numerical Weather Prediction (NWP) Suite</h1>
+              <p class="section-subtitle">9 global and mesoscale atmospheric models with surface, upper-air (500/850/700 hPa), CAPE & spatial fields</p>
+            </div>
+            <div class="nwp-controls">
+              <label class="toggle-chip" title="Only affects discontinued/unavailable feeds like ACCESS-G when off-line">
+                <input type="checkbox" id="demo-archive-toggle" />
+                <span>Allow Clearly-Labeled Demo Archive for Discontinued Feeds</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- 9 Model Selector Cards -->
+          <div class="nwp-cards-grid" id="nwp-cards-grid"></div>
+
+          <!-- Active Selected NWP Model Deep Inspector -->
+          <div class="glass-panel nwp-inspector" id="nwp-inspector">
+            <div class="panel-head wrap">
+              <div>
+                <span class="card-kicker" id="insp-provider">MODEL INSPECTOR</span>
+                <h2 id="insp-title">ECMWF IFS</h2>
+              </div>
+              <div class="insp-badges" id="insp-badges"></div>
+            </div>
+
+            <div class="insp-meta-bar" id="insp-meta-bar"></div>
+
+            <!-- Parameter Variable Grid for Selected Model at Timeline Hour -->
+            <div class="insp-params-grid" id="insp-params-grid"></div>
+
+            <div class="two-col-grid">
+              <div class="sub-panel">
+                <div class="sub-panel-head">
+                  <h4><i class="fa-solid fa-layer-group"></i> Upper-Air & Surface Profile (48h)</h4>
+                  <span class="timestamp-chip" id="insp-profile-ts">--</span>
+                </div>
+                <div class="chart-wrap">
+                  <canvas id="chart-nwp-profile"></canvas>
+                </div>
+              </div>
+
+              <div class="sub-panel">
+                <div class="sub-panel-head">
+                  <h4><i class="fa-solid fa-map"></i> Model Spatial Field Map</h4>
+                  <div class="map-layer-mini-btns" id="nwp-map-layer-btns">
+                    <button class="mini-tab active" data-field="temp">Temp</button>
+                    <button class="mini-tab" data-field="precip">Precip</button>
+                    <button class="mini-tab" data-field="wind">Wind</button>
+                    <button class="mini-tab" data-field="pressure">MSLP</button>
+                    <button class="mini-tab" data-field="z500">500 hPa</button>
+                  </div>
+                </div>
+                <div id="nwp-spatial-map" class="nwp-spatial-map"></div>
+                <div class="field-legend-bar" id="nwp-map-legend"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 4. MODEL COMPARISON ENGINE -->
+        <section class="view-section" id="section-model-comparison">
+          <div class="section-header">
+            <div>
+              <h1>Multi-Model Comparison & Agreement Engine</h1>
+              <p class="section-subtitle">Cross-model spread across all 9 NWP systems — agreement diagnostics without unverified winner claims</p>
+            </div>
+            <div class="header-badges">
+              <span class="data-badge info"><i class="fa-solid fa-flask"></i> OBJECTIVE SPREAD ANALYSIS</span>
+            </div>
+          </div>
+
+          <!-- Agreement & Divergence Summary Banner -->
+          <div class="glass-panel consensus-engine-panel" id="consensus-engine-panel">
+            <div class="panel-head">
+              <div>
+                <span class="card-kicker">SCENARIO CONVERGENCE & DIVERGENCE</span>
+                <h3>Model Agreement Matrix (Next 48 Hours)</h3>
+              </div>
+              <span class="timestamp-chip" id="comp-models-active-count">-- / 9 Active Live</span>
+            </div>
+            <div class="agreement-cards-grid" id="agreement-cards-grid"></div>
+          </div>
+
+          <!-- Comparison Charts Grid (Chart.js) -->
+          <div class="two-col-grid">
+            <div class="glass-panel">
+              <div class="panel-head">
+                <div><span class="card-kicker">48H ACCUMULATED</span><h3>Rainfall Accumulation (mm)</h3></div>
+              </div>
+              <div class="chart-wrap"><canvas id="chart-comp-rain"></canvas></div>
+            </div>
+
+            <div class="glass-panel">
+              <div class="panel-head">
+                <div><span class="card-kicker">THERMAL ENVELOPE</span><h3>Max & Min Temperature (°C)</h3></div>
+              </div>
+              <div class="chart-wrap"><canvas id="chart-comp-temp"></canvas></div>
+            </div>
+
+            <div class="glass-panel">
+              <div class="panel-head">
+                <div><span class="card-kicker">BOUNDARY LAYER FLOW</span><h3>Peak & Mean Wind Speed (10m)</h3></div>
+              </div>
+              <div class="chart-wrap"><canvas id="chart-comp-wind"></canvas></div>
+            </div>
+
+            <div class="glass-panel">
+              <div class="panel-head">
+                <div><span class="card-kicker">SYNOPTIC MASS FIELD & INSTABILITY</span><h3>MSLP Pressure & Peak CAPE (Storm Dev)</h3></div>
+              </div>
+              <div class="chart-wrap"><canvas id="chart-comp-pressure-cape"></canvas></div>
+            </div>
+          </div>
+
+          <!-- Hourly Multi-Model Spaghetti Chart + Data Table -->
+          <div class="glass-panel">
+            <div class="panel-head wrap">
+              <div>
+                <span class="card-kicker">MULTI-MODEL TIME SERIES</span>
+                <h3>48-Hour Spaghetti Ensemble Comparison</h3>
+              </div>
+              <div class="spaghetti-metric-tabs" id="spaghetti-metric-tabs">
+                <button class="mini-tab active" data-metric="temperature_2m">Temperature</button>
+                <button class="mini-tab" data-metric="precipitation">Precipitation</button>
+                <button class="mini-tab" data-metric="wind_speed_10m">Wind Speed</button>
+                <button class="mini-tab" data-metric="pressure_msl">MSLP Pressure</button>
+                <button class="mini-tab" data-metric="geopotential_height_500hPa">500 hPa Height</button>
+                <button class="mini-tab" data-metric="cape">CAPE</button>
+              </div>
+            </div>
+            <div class="chart-wrap tall"><canvas id="chart-comp-spaghetti"></canvas></div>
+          </div>
+
+          <div class="glass-panel">
+            <div class="panel-head">
+              <div>
+                <span class="card-kicker">TABULAR MATRIX</span>
+                <h3>All 9 Models — Quantitative Summary & Status</h3>
+              </div>
+            </div>
+            <div class="table-scroll">
+              <table class="cyber-table" id="comp-summary-table">
+                <thead>
+                  <tr>
+                    <th>Model</th>
+                    <th>Status / Feed</th>
+                    <th>Init Time (UTC)</th>
+                    <th>Tmin / Tmax</th>
+                    <th>48h Rain</th>
+                    <th>Max Wind</th>
+                    <th>Mean MSLP</th>
+                    <th>Peak CAPE</th>
+                    <th>Snowfall</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 5. EUMETSAT SATELLITE IMAGERY SECTION -->
+        <section class="view-section" id="section-satellite-imagery">
+          <div class="section-header">
+            <div>
+              <h1>EUMETSAT Geostationary Satellite Operations</h1>
+              <p class="section-subtitle">Official EUMETView WMS feeds — Meteosat Full Disk (MSG/MTG), Europe & Africa, and IODC South Asia</p>
+            </div>
+            <div class="header-badges">
+              <a href="https://www.eumetsat.int/" target="_blank" rel="noopener" class="data-badge live">
+                <i class="fa-solid fa-satellite"></i> EUMETSAT OFFICIAL WMS
+              </a>
+            </div>
+          </div>
+
+          <div class="sat-layout">
+            <!-- Left Satellite Controls -->
+            <div class="glass-panel sat-sidebar">
+              <div class="sat-control-block">
+                <span class="card-kicker">SECTOR / DISK COVERAGE</span>
+                <div class="sat-btn-grid" id="sat-region-btns">
+                  <button class="sat-chip active" data-region="fulldisk">Meteosat Full Disk (0°)</button>
+                  <button class="sat-chip" data-region="europe_africa">Europe & Africa</button>
+                  <button class="sat-chip" data-region="iodc_asia">IODC (South Asia / Lahore)</button>
+                </div>
+              </div>
+
+              <div class="sat-control-block">
+                <span class="card-kicker">SPECTRAL CHANNEL / PRODUCT</span>
+                <div class="sat-channel-list" id="sat-channel-list">
+                  <button class="sat-channel-btn active" data-channel="ir108">
+                    <div><strong>Infrared (IR 10.8 µm)</strong><span>Cloud-top thermal · 24/7</span></div>
+                    <i class="fa-solid fa-temperature-low"></i>
+                  </button>
+                  <button class="sat-channel-btn" data-channel="vis006">
+                    <div><strong>Visible (VIS 0.6 µm)</strong><span>Daytime reflectance & structure</span></div>
+                    <i class="fa-solid fa-sun"></i>
+                  </button>
+                  <button class="sat-channel-btn" data-channel="wv062">
+                    <div><strong>Water Vapour (WV 6.2 µm)</strong><span>Upper-tropospheric moisture</span></div>
+                    <i class="fa-solid fa-water"></i>
+                  </button>
+                  <button class="sat-channel-btn" data-channel="natural">
+                    <div><strong>Natural Colour RGB</strong><span>Daytime land, snow & cloud phase</span></div>
+                    <i class="fa-solid fa-palette"></i>
+                  </button>
+                  <button class="sat-channel-btn" data-channel="cth">
+                    <div><strong>Cloud Top Height (CTH)</strong><span>Derived vertical cloud altitude</span></div>
+                    <i class="fa-solid fa-arrows-up-to-line"></i>
+                  </button>
+                  <button class="sat-channel-btn" data-channel="convection">
+                    <div><strong>Storm & Convection Monitor</strong><span>Severe Convection RGB + RDT cells</span></div>
+                    <i class="fa-solid fa-cloud-bolt"></i>
+                  </button>
+                </div>
+              </div>
+
+              <div class="sat-control-block">
+                <span class="card-kicker">IMAGE TELEMETRY</span>
+                <div class="sat-telemetry-box">
+                  <div><span>Active Layer</span><strong id="sat-active-layer-id">msg_fes:ir108</strong></div>
+                  <div><span>Observation UTC</span><strong id="sat-frame-timestamp">Loading...</strong></div>
+                  <div><span>Cadence</span><strong id="sat-cadence">15 min (GetCapabilities)</strong></div>
+                  <div><span>Overlays</span><strong>Coastlines & Borders</strong></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Right Satellite Viewport + Animation Controls -->
+            <div class="glass-panel sat-viewer-panel">
+              <div class="sat-toolbar">
+                <div class="sat-toolbar-left">
+                  <span class="sat-live-badge" id="sat-status-badge">LIVE EUMETVIEW</span>
+                  <span class="sat-title-text" id="sat-viewer-title">Meteosat Full Disk — Infrared 10.8 µm</span>
+                </div>
+                <div class="sat-zoom-controls">
+                  <button class="btn-icon" id="sat-zoom-in" title="Zoom In"><i class="fa-solid fa-magnifying-glass-plus"></i></button>
+                  <button class="btn-icon" id="sat-zoom-out" title="Zoom Out"><i class="fa-solid fa-magnifying-glass-minus"></i></button>
+                  <button class="btn-icon" id="sat-reset-view" title="Reset Pan & Zoom"><i class="fa-solid fa-compress"></i></button>
+                  <button class="btn-icon" id="sat-fullscreen-btn" title="Toggle Fullscreen"><i class="fa-solid fa-expand"></i></button>
+                </div>
+              </div>
+
+              <div class="sat-canvas-frame" id="sat-canvas-frame">
+                <div id="sat-leaflet-map" class="sat-leaflet-map hidden"></div>
+                <div id="sat-disk-stage" class="sat-disk-stage">
+                  <img id="sat-disk-img" alt="EUMETSAT Meteosat Full Disk Imagery" crossorigin="anonymous" />
+                  <div class="sat-loading-overlay" id="sat-loading-overlay">
+                    <div class="spinner"></div>
+                    <span>Fetching EUMETSAT Imagery...</span>
+                  </div>
+                </div>
+                <div class="sat-crosshair-overlay" id="sat-hint">Drag to pan · Scroll / buttons to zoom</div>
+              </div>
+
+              <!-- Satellite Animation Time Slider -->
+              <div class="sat-playback-bar">
+                <button class="btn-cyber" id="sat-play-btn"><i class="fa-solid fa-play"></i> Play Loop</button>
+                <div class="sat-slider-wrap">
+                  <input type="range" id="sat-time-slider" min="0" max="11" value="11" step="1" aria-label="Satellite animation frame" />
+                  <div class="sat-frame-ticks" id="sat-frame-ticks"></div>
+                </div>
+                <select id="sat-speed-select" class="sat-speed-select" title="Playback Speed">
+                  <option value="1200">0.8x</option>
+                  <option value="750" selected>1.5x</option>
+                  <option value="400">3.0x</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 6. INTERACTIVE MAPS SECTION -->
+        <section class="view-section" id="section-interactive-maps">
+          <div class="section-header">
+            <div>
+              <h1>Interactive Multi-Layer Weather Map</h1>
+              <p class="section-subtitle">Leaflet GIS workstation with live NWP spatial fields, EUMETSAT WMS, RainViewer radar & OSM base maps</p>
+            </div>
+            <div class="header-badges">
+              <button class="btn-cyber" id="main-map-fullscreen-btn"><i class="fa-solid fa-expand"></i> Fullscreen Map</button>
+            </div>
+          </div>
+
+          <div class="glass-panel main-map-wrapper" id="main-map-wrapper">
+            <div id="main-weather-map" class="main-weather-map"></div>
+
+            <!-- Floating Glassmorphic Map Toolbar -->
+            <div class="floating-map-toolbar glass-panel">
+              <div class="toolbar-section">
+                <span class="toolbar-title">BASE MAP</span>
+                <div class="toolbar-pills" id="map-basemap-btns">
+                  <button class="map-pill active" data-base="dark">Dark Ops</button>
+                  <button class="map-pill" data-base="osm">OpenStreetMap</button>
+                </div>
+              </div>
+
+              <div class="toolbar-section">
+                <span class="toolbar-title">METEOROLOGICAL OVERLAY</span>
+                <div class="toolbar-pills vertical" id="map-overlay-btns">
+                  <button class="map-pill active" data-layer="temp"><i class="fa-solid fa-temperature-three-quarters"></i> Temperature (2m)</button>
+                  <button class="map-pill" data-layer="rain"><i class="fa-solid fa-cloud-rain"></i> Rainfall (mm/h)</button>
+                  <button class="map-pill" data-layer="wind"><i class="fa-solid fa-wind"></i> Wind Vectors & Speed</button>
+                  <button class="map-pill" data-layer="clouds"><i class="fa-solid fa-cloud"></i> Cloud Cover (%)</button>
+                  <button class="map-pill" data-layer="pressure"><i class="fa-solid fa-gauge"></i> Pressure (MSLP)</button>
+                  <button class="map-pill" data-layer="satellite"><i class="fa-solid fa-satellite"></i> EUMETSAT IR Satellite</button>
+                  <button class="map-pill" data-layer="radar"><i class="fa-solid fa-tower-broadcast"></i> RainViewer Live Radar</button>
+                  <button class="map-pill" data-layer="none"><i class="fa-regular fa-eye-slash"></i> Base Map Only</button>
+                </div>
+              </div>
+
+              <div class="toolbar-section">
+                <span class="toolbar-title">OVERLAY OPACITY <span id="map-opacity-val">70%</span></span>
+                <input type="range" id="map-opacity-slider" min="20" max="100" value="70" />
+              </div>
+
+              <div class="toolbar-section">
+                <button class="btn-sm full-width" id="map-recenter-btn"><i class="fa-solid fa-crosshairs"></i> Center on Active City</button>
+                <button class="btn-sm full-width" id="map-refresh-grid-btn"><i class="fa-solid fa-rotate"></i> Resample Viewport Field</button>
+              </div>
+            </div>
+
+            <!-- Floating Legend & Coordinates Readout -->
+            <div class="floating-map-legend glass-panel" id="main-map-legend">
+              <div class="legend-title" id="main-legend-title">Temperature (°C) — Live NWP Grid</div>
+              <div class="legend-gradient" id="main-legend-gradient"></div>
+              <div class="legend-ticks" id="main-legend-ticks"></div>
+              <div class="legend-meta" id="main-map-cursor">Move cursor over map to inspect coordinates</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 7. RAIN FORECAST SECTION -->
+        <section class="view-section" id="section-rain-forecast">
+          <div class="section-header">
+            <div>
+              <h1>Precipitation & Hydrological Forecast</h1>
+              <p class="section-subtitle">48-hour rainfall intensity, probability curves, multi-model QPF spread, and snowfall diagnostics</p>
+            </div>
+          </div>
+
+          <div class="rain-kpi-grid" id="rain-kpi-grid"></div>
+
+          <div class="two-col-grid">
+            <div class="glass-panel">
+              <div class="panel-head">
+                <div><span class="card-kicker">HOURLY QPF & PROBABILITY</span><h3>48-Hour Rain Volume (mm) & Probability (%)</h3></div>
+              </div>
+              <div class="chart-wrap"><canvas id="chart-rain-48h"></canvas></div>
+            </div>
+            <div class="glass-panel">
+              <div class="panel-head">
+                <div><span class="card-kicker">14-DAY ACCUMULATION</span><h3>Daily Precipitation Outlook (mm)</h3></div>
+              </div>
+              <div class="chart-wrap"><canvas id="chart-rain-14d"></canvas></div>
+            </div>
+          </div>
+
+          <div class="glass-panel">
+            <div class="panel-head">
+              <div><span class="card-kicker">MULTI-MODEL QPF ENSEMBLE</span><h3>Cumulative Precipitation Spread Across 9 NWP Models (48h)</h3></div>
+            </div>
+            <div class="chart-wrap"><canvas id="chart-rain-models"></canvas></div>
+          </div>
+        </section>
+
+        <!-- 8. SEVERE WEATHER SECTION -->
+        <section class="view-section" id="section-severe-weather">
+          <div class="section-header">
+            <div>
+              <h1>Severe Weather & Convective Instability Monitor</h1>
+              <p class="section-subtitle">Real-time CAPE, wind gusts, heavy precipitation thresholds, and automated NWP hazard advisories</p>
+            </div>
+          </div>
+
+          <div class="glass-panel">
+            <div class="panel-head">
+              <div>
+                <span class="card-kicker">NWP DIAGNOSTIC THRESHOLDS</span>
+                <h3>Active Atmospheric Hazard Assessment</h3>
+              </div>
+              <span class="timestamp-chip">Computed directly from live NWP guidance</span>
+            </div>
+            <div class="alerts-grid" id="severe-alerts-grid"></div>
+          </div>
+
+          <div class="two-col-grid">
+            <div class="glass-panel">
+              <div class="panel-head">
+                <div><span class="card-kicker">CONVECTIVE ENERGY</span><h3>48-Hour CAPE (J/kg) & Wind Gusts (km/h)</h3></div>
+              </div>
+              <div class="chart-wrap"><canvas id="chart-severe-cape"></canvas></div>
+            </div>
+            <div class="glass-panel">
+              <div class="panel-head">
+                <div><span class="card-kicker">SYNOPTIC INSTABILITY</span><h3>500 hPa Geopotential Height & 850 hPa Thermal Profile</h3></div>
+              </div>
+              <div class="chart-wrap"><canvas id="chart-severe-upper"></canvas></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 9. SETTINGS SECTION -->
+        <section class="view-section" id="section-settings">
+          <div class="section-header">
+            <div>
+              <h1>Workstation Preferences & Data Sources</h1>
+              <p class="section-subtitle">Configure meteorological units, animation performance, data integrity disclosures, and API telemetry</p>
+            </div>
+          </div>
+
+          <div class="two-col-grid">
+            <div class="glass-panel">
+              <div class="panel-head">
+                <div><span class="card-kicker">DISPLAY & UNITS</span><h3>Meteorological Unit System</h3></div>
+              </div>
+              <div class="settings-form">
+                <div class="setting-row">
+                  <div>
+                    <strong>Temperature Scale</strong>
+                    <span>Applies across dashboards, maps, and charts</span>
+                  </div>
+                  <select id="setting-temp-unit">
+                    <option value="C" selected>Celsius (°C)</option>
+                    <option value="F">Fahrenheit (°F)</option>
+                  </select>
+                </div>
+                <div class="setting-row">
+                  <div>
+                    <strong>Wind Speed Unit</strong>
+                    <span>Meteorological vector reporting unit</span>
+                  </div>
+                  <select id="setting-wind-unit">
+                    <option value="kmh" selected>km/h</option>
+                    <option value="ms">m/s</option>
+                    <option value="kt">Knots (kt)</option>
+                  </select>
+                </div>
+                <div class="setting-row">
+                  <div>
+                    <strong>Pressure Unit</strong>
+                    <span>Mean Sea Level Pressure (MSLP)</span>
+                  </div>
+                  <select id="setting-press-unit">
+                    <option value="hPa" selected>hPa / mb</option>
+                    <option value="inHg">inHg</option>
+                  </select>
+                </div>
+                <div class="setting-row">
+                  <div>
+                    <strong>Animated Atmospheric Particles</strong>
+                    <span>Subtle background flow simulation</span>
+                  </div>
+                  <input type="checkbox" id="setting-bg-anim" checked />
+                </div>
+                <div class="setting-row">
+                  <div>
+                    <strong>Auto-Refresh Live Feeds (10 min)</strong>
+                    <span>Periodically poll Open-Meteo, EUMETSAT, and RainViewer</span>
+                  </div>
+                  <input type="checkbox" id="setting-auto-refresh" checked />
+                </div>
+              </div>
+            </div>
+
+            <div class="glass-panel">
+              <div class="panel-head">
+                <div><span class="card-kicker">DATA PROVENANCE & TRANSPARENCY</span><h3>Live Feed Status & Endpoint Diagnostics</h3></div>
+              </div>
+              <div class="provenance-list" id="provenance-list">
+                <div class="prov-item">
+                  <strong>Open-Meteo Forecast & NWP API</strong>
+                  <span>Live multi-model forecast, pressure-level fields (500/850/700 hPa), and static run metadata (`meta.json`).</span>
+                  <code id="prov-om-status">Checking...</code>
+                </div>
+                <div class="prov-item">
+                  <strong>EUMETSAT EUMETView WMS</strong>
+                  <span>Official `view.eumetsat.int/geoserver/wms` GetCapabilities & GetMap imagery (MSG FES, MTG FD, IODC).</span>
+                  <code id="prov-eum-status">Checking...</code>
+                </div>
+                <div class="prov-item">
+                  <strong>RainViewer Global Radar</strong>
+                  <span>Public `api.rainviewer.com/public/weather-maps.json` radar tile index.</span>
+                  <code id="prov-rv-status">Checking...</code>
+                </div>
+                <div class="prov-item">
+                  <strong>Data Integrity Policy</strong>
+                  <span>Unavailable or discontinued feeds (such as BOM ACCESS-G since June 2025, or AROME outside France/Western Europe) are never fabricated as live. Optional archive previews require explicit opt-in and carry clear DEMO labels.</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- Scripts -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js" crossorigin="anonymous"></script>
+  <script src="js/config.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/charts.js"></script>
+  <script src="js/maps.js"></script>
+  <script src="js/satellite.js"></script>
+  <script src="js/app.js"></script>
+  <script>
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js', { scope: './' })
+          .catch((error) => console.warn('AETHERWX service worker registration failed:', error));
+      });
+    }
+  </script>
+</body>
+</html>
